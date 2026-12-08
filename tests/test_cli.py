@@ -86,7 +86,8 @@ def test_resume_with_other_epsilon(tmp_path, capsys):
     assert_clean_failure(code, err, tmp_path / "out.ckpt")
 
 
-@pytest.mark.parametrize("extra", [["--alpha", "2"], ["--epsilon", "1.5"], ["--half-life", "0"]])
+@pytest.mark.parametrize("extra", [["--alpha", "2"], ["--epsilon", "1.5"], ["--half-life", "0"],
+                                   ["--fee", "-1"], ["--seed", "-1"]])
 def test_argument_out_of_range(tmp_path, capsys, extra):
     code, _, err = run_main(train_args(tmp_path, 10, "out.ckpt", extra=extra), capsys)
     assert_clean_failure(code, err, tmp_path / "out.ckpt")
@@ -119,3 +120,27 @@ def test_compare_needs_two_seeds(capsys):
     code, _, err = run_main(["compare", "--fee", "100", "--days", "300", "--n-seeds", "1"], capsys)
     assert code != 0
     assert "Traceback" not in err
+
+
+def damaged_copy(tmp_path, name, change):
+    data = json.loads((tmp_path / "a.ckpt").read_text(encoding="utf-8"))
+    change(data)
+    (tmp_path / name).write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_unknown_format_version(tmp_path, capsys):
+    main(train_args(tmp_path, 300, "a.ckpt"))
+    capsys.readouterr()
+    damaged_copy(tmp_path, "v.ckpt", lambda d: d.update(format_version=99))
+    resume = ["--resume", str(tmp_path / "v.ckpt")]
+    code, _, err = run_main(train_args(tmp_path, 10, "out.ckpt", extra=resume), capsys)
+    assert_clean_failure(code, err, tmp_path / "out.ckpt")
+
+
+def test_checkpoint_without_q_table(tmp_path, capsys):
+    main(train_args(tmp_path, 300, "a.ckpt"))
+    capsys.readouterr()
+    damaged_copy(tmp_path, "m.ckpt", lambda d: d.pop("q"))
+    resume = ["--resume", str(tmp_path / "m.ckpt")]
+    code, _, err = run_main(train_args(tmp_path, 10, "out.ckpt", extra=resume), capsys)
+    assert_clean_failure(code, err, tmp_path / "out.ckpt")
