@@ -11,6 +11,7 @@ from shoplearn.learners import epsilon_greedy, q_update
 GAMMA = 0.95
 FORMAT_VERSION = 1
 SETTING_KEYS = ("fee", "seed", "alpha", "half_life", "epsilon", "gamma")
+DEFAULTS = {"alpha": 0.5, "half_life": 50.0, "epsilon": 0.2}
 
 
 class CheckpointError(Exception):
@@ -34,8 +35,8 @@ def validate_settings(settings):
         raise ValueError("fee must not be negative")
     if settings["seed"] < 0:
         raise ValueError("seed must not be negative")
-    if not settings["alpha"] > 0:
-        raise ValueError("alpha must be positive")
+    if not 0 < settings["alpha"] <= 1:
+        raise ValueError("alpha must be in (0, 1]")
     if not settings["half_life"] > 0:
         raise ValueError("half-life must be positive")
     if not 0.0 <= settings["epsilon"] <= 1.0:
